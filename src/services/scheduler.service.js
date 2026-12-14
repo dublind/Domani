@@ -320,6 +320,7 @@ class SchedulerService {
     const filePath = path.join(this.exportDir, fileName);
 
     XLSX.writeFile(wb, filePath);
+    await runsService.saveExportFile(filePath, { kind: endDate && endDate !== startDate ? 'rango' : 'diario', startDate, endDate, locationName });
 
     return filePath;
   }

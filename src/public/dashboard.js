@@ -95,6 +95,7 @@
       renderProducts(d.data);
       loadRecommendation();
       loadRuns();
+      loadQuestions();
     } catch (err) {
       $('content').hidden = !!err.setup;
       $('notice').innerHTML = err.setup
@@ -328,14 +329,16 @@
       const d = await api('/api/dashboard/runs?days=30');
       $('runsSub').textContent = 'Exportacion 8:00 · resumen 10:00 a ' + (d.recipients.length ? d.recipients.join(', ') : 'SIN DESTINATARIO (configura DAILY_SUMMARY_TO)') + ' · ultimos 30 dias';
       $('runs').innerHTML = tableHtml(
-        [{ label: 'Fecha y hora' }, { label: 'Tipo' }, { label: 'Dia de venta' }, { label: 'Local' }, { label: 'Estado' }, { label: 'Ordenes', n: 1 }, { label: 'Venta', n: 1 }, { label: 'MarketMan' }, { label: 'Correo' }, { label: 'Detalle' }],
+        [{ label: 'Fecha y hora' }, { label: 'Tipo' }, { label: 'Dia de venta' }, { label: 'Local' }, { label: 'Estado' }, { label: 'Ordenes', n: 1 }, { label: 'Venta', n: 1 }, { label: 'MarketMan' }, { label: 'Correo' }, { label: 'Archivo' }, { label: 'Detalle' }],
         d.runs.map(r => {
           const st = RUN_ST[r.status] || ['#9c9c9c', r.status];
           return [new Date(r.finished_at).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'short', timeStyle: 'short' }),
             esc(KIND[r.kind] || r.kind), r.business_date || '—', esc(r.location_name || 'Todos'),
             `<span class="prio" style="--c:${st[0]}">${st[1]}</span>`,
             r.orders == null ? '—' : int(r.orders), r.total == null ? '—' : clp(r.total),
-            yn(r.marketman_uploaded), yn(r.email_sent), esc(r.message || '')];
+            yn(r.marketman_uploaded), yn(r.email_sent),
+            r.file_name ? `<a href="/api/dashboard/exports/${encodeURIComponent(r.file_name)}">Excel</a>` : '—',
+            esc(r.message || '')];
         }));
     } catch (err) { $('runs').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
   }
@@ -400,15 +403,44 @@
     btn.disabled = false;
   });
 
+  const EXAMPLES = ['¿Cuanto vendio cada local el mes pasado vs el anterior?', '¿Cual es el producto mas vendido los fines de semana?',
+    '¿Que dias fallo la exportacion o MarketMan?', '¿Cual es el ticket promedio por hora en cada local?'];
+  $('examples').innerHTML = EXAMPLES.map(e => `<button class="chip" type="button">${esc(e)}</button>`).join('');
+  $('examples').addEventListener('click', e => { if (e.target.classList.contains('chip')) { $('question').value = e.target.textContent; ask(); } });
+
+  async function loadQuestions() {
+    try {
+      const d = await api('/api/dashboard/questions');
+      if (!d.sqlMode) $('askSub').textContent = 'Responde con los datos agregados del periodo seleccionado (la base no permitio crear el usuario de solo lectura)';
+      $('askHistory').innerHTML = d.questions.length
+        ? '<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--gray-500);margin-bottom:6px">Preguntas recientes</div>' +
+          d.questions.map(q => `<details style="border-top:1px solid var(--gray-100);padding:8px 0;font-size:13px">
+            <summary style="cursor:pointer;color:var(--ink)">${esc(q.question)} <span style="color:var(--ink-2);font-size:11px">· ${new Date(q.created_at).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}</span></summary>
+            <div style="white-space:pre-wrap;color:var(--gray-700);margin-top:6px">${esc(q.answer || ('Error: ' + (q.error || '')))}</div></details>`).join('')
+        : '';
+    } catch (e) { /* sin base de datos */ }
+  }
+
+  const cell = v => (v == null ? '—' : /^-?\d+(\.\d+)?$/.test(String(v)) ? Number(v).toLocaleString('es-CL', { maximumFractionDigits: 2 }) : esc(v));
+
   async function ask() {
     const q = $('question').value.trim();
     if (q.length < 3) return;
     const btn = $('askBtn');
-    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
-    $('answer').textContent = '';
-    try { $('answer').textContent = (await post('/api/dashboard/ask', Object.assign({ question: q }, scope()))).answer; }
-    catch (err) { $('answer').textContent = 'Error: ' + err.message; }
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Consultando...';
+    $('answer').textContent = ''; $('answerDetail').hidden = true;
+    try {
+      const r = await post('/api/dashboard/ask', Object.assign({ question: q }, scope()));
+      $('answer').textContent = r.answer;
+      if (r.sql) {
+        $('answerSql').textContent = (r.explanation ? '-- ' + r.explanation + '\n' : '') + r.sql;
+        $('answerTable').innerHTML = tableHtml(r.columns.map(c => ({ label: c })), r.rows.map(row => r.columns.map(c => cell(row[c])))) +
+          (r.truncated ? '<div class="meta">Se muestran las primeras 50 filas</div>' : '');
+        $('answerDetail').hidden = false;
+      }
+    } catch (err) { $('answer').textContent = 'Error: ' + err.message; }
     btn.disabled = false; btn.textContent = 'Preguntar';
+    loadQuestions();
   }
   $('askBtn').addEventListener('click', ask);
   $('question').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });

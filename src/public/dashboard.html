@@ -185,12 +185,27 @@
           <div class="card-h"><div><h3>Alertas automaticas</h3><div class="sub">Reglas sobre los datos, sin IA</div></div></div>
           <div class="card-b">
             <div id="alerts"></div>
-            <div class="ask">
-              <input type="text" id="question" maxlength="500" placeholder="Pregunta a tus datos: ¿que local deberia reforzar los martes?">
-              <button class="btn btn-ghost" id="askBtn">Preguntar</button>
-            </div>
-            <div class="answer" id="answer"></div>
           </div>
+        </div>
+      </div>
+
+      <div class="section-title">Pregunta a tus datos</div>
+      <div class="card">
+        <div class="card-h"><div><h3>Pregunta a tus datos</h3>
+          <div class="sub" id="askSub">La IA consulta toda la base (ventas, productos, locales, corridas) con un usuario de solo lectura</div></div></div>
+        <div class="card-b">
+          <div class="ask" style="margin-top:0">
+            <input type="text" id="question" maxlength="500" placeholder="Ej.: ¿Cuanto vendio cada local en noviembre vs octubre?  ¿Que dias fallo la subida a MarketMan?">
+            <button class="btn btn-primary" id="askBtn">Preguntar</button>
+          </div>
+          <div class="presets" id="examples" style="margin-top:10px"></div>
+          <div class="answer" id="answer"></div>
+          <details id="answerDetail" hidden style="margin-top:10px;font-size:13px">
+            <summary style="cursor:pointer;color:var(--ink-2)">Ver consulta SQL y datos</summary>
+            <pre id="answerSql" style="background:var(--gray-100);padding:10px;border-radius:8px;overflow-x:auto;font-size:12px;margin:8px 0;white-space:pre-wrap"></pre>
+            <div class="table-wrap" id="answerTable"></div>
+          </details>
+          <div id="askHistory" style="margin-top:18px"></div>
         </div>
       </div>
 

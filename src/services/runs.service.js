@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const db = require('./db');
 const logger = require('../utils/logger');
@@ -52,4 +53,23 @@ async function exportsForDate(dateStr) {
   return rows.map(r => ({ ...r, total: r.total == null ? null : Number(r.total) }));
 }
 
-module.exports = { newRunId, record, recordExport, list, exportsForDate };
+/** Guarda en la base el Excel generado (el disco de Railway no es permanente). Nunca lanza error. */
+async function saveExportFile(filePath, { kind = 'export', startDate = null, endDate = null, locationName = null } = {}) {
+  if (!db.enabled()) return;
+  try {
+    const content = fs.readFileSync(filePath);
+    await db.query(`INSERT INTO export_files (file_name, kind, business_date, end_date, location_name, size_bytes, content)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)
+      ON CONFLICT (file_name) DO UPDATE SET content = EXCLUDED.content, size_bytes = EXCLUDED.size_bytes, created_at = now()`,
+      [path.basename(filePath), kind, startDate, endDate || startDate, locationName, content.length, content]);
+  } catch (err) {
+    logger.error(`export_files: no se guardo ${path.basename(filePath)}: ${err.message}`);
+  }
+}
+
+async function getExportFile(fileName) {
+  const { rows } = await db.query('SELECT file_name, content FROM export_files WHERE file_name = $1', [fileName]);
+  return rows[0] || null;
+}
+
+module.exports = { newRunId, record, recordExport, list, exportsForDate, saveExportFile, getExportFile };

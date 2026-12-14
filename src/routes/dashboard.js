@@ -7,6 +7,7 @@ const deepseek = require('../services/deepseek.service');
 const recommendations = require('../services/recommendations.service');
 const runsService = require('../services/runs.service');
 const dailySummary = require('../services/daily-summary.service');
+const askData = require('../services/ask-data.service');
 const logger = require('../utils/logger');
 const { getLocations } = require('../config/locations');
 
@@ -76,7 +77,11 @@ router.post('/api/dashboard/ask', requireDb, handle(async (req, res) => {
   const { start, end, loc } = readScope(req.body || {});
   const question = String((req.body || {}).question || '').trim();
   if (question.length < 3 || question.length > 500) throw Object.assign(new Error('La pregunta debe tener entre 3 y 500 caracteres'), { status: 400 });
-  res.json({ success: true, answer: await recommendations.ask(question, start, end, loc) });
+  res.json({ success: true, ...(await askData.ask(question, { start, end, loc })) });
+}));
+
+router.get('/api/dashboard/questions', requireDb, handle(async (req, res) => {
+  res.json({ success: true, sqlMode: db.readerEnabled(), questions: await askData.history(15) });
 }));
 
 router.get('/api/dashboard/sync', requireDb, handle(async (req, res) => {
@@ -96,6 +101,17 @@ router.post('/api/dashboard/sync', requireDb, handle(async (req, res) => {
 router.get('/api/dashboard/runs', requireDb, handle(async (req, res) => {
   const days = Math.min(Math.max(parseInt(req.query.days || '14', 10) || 14, 1), 365);
   res.json({ success: true, recipients: dailySummary.recipients(), runs: await runsService.list(days) });
+}));
+
+// Descargar un Excel guardado en la base (los de la tabla de corridas)
+router.get('/api/dashboard/exports/:name', requireDb, handle(async (req, res) => {
+  const name = req.params.name;
+  if (!/^[\w.-]+\.xlsx$/.test(name)) throw Object.assign(new Error('Nombre de archivo invalido'), { status: 400 });
+  const file = await runsService.getExportFile(name);
+  if (!file) throw Object.assign(new Error('Archivo no encontrado'), { status: 404 });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${file.file_name}"`);
+  res.send(file.content);
 }));
 
 // Vista previa del resumen diario (sin IA para no gastar; ?date=YYYY-MM-DD opcional)
