@@ -9,6 +9,8 @@ const emailService = require('./services/email.service');
 const marketmanService = require('./services/marketman.service');
 const { getLocations } = require('./config/locations');
 const { securityHeaders, requireLogin, mountAuthRoutes, validateQuery } = require('./middleware/security');
+const dashboardRoutes = require('./routes/dashboard');
+const db = require('./services/db');
 
 // Crear directorio de logs si no existe
 const logsDir = path.join(__dirname, '..', 'logs');
@@ -33,6 +35,9 @@ app.get('/health', (req, res) => {
 mountAuthRoutes(app);
 app.use(requireLogin);
 app.use(validateQuery);
+
+// Dashboards internos y recomendaciones con IA
+app.use(dashboardRoutes);
 
 // Helper: obtener ToteatService para un índice de restaurante (1-based)
 function getToteatForLocation(locIndex) {
@@ -360,6 +365,7 @@ app.get('/panel', (req, res) => {
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           <div class="topbar-status" id="statusBadge">Cargando...</div>
+          <a href="/dashboard" class="topbar-status" style="text-decoration:none;color:#fff;background:rgba(255,255,255,0.28)">Dashboards</a>
           <a href="/logout" class="topbar-status" style="text-decoration:none;color:#fff">Cerrar sesion</a>
         </div>
       </div>
@@ -756,6 +762,12 @@ app.listen(PORT, () => {
 
   schedulerService.start();
   logger.info('Exportacion automatica programada: 8:00 AM Chile');
+
+  if (db.enabled()) {
+    db.init().catch(err => logger.error(`PostgreSQL: no se pudo inicializar: ${err.message}`));
+  } else {
+    logger.warn('DATABASE_URL no configurada: los dashboards quedan deshabilitados');
+  }
 
   marketmanService.validateBuyerGuid().catch(err => {
     logger.error(`MarketMan: error en validacion inicial: ${err.message}`);

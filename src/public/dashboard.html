@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domani - Dashboards</title>
+  <style>
+    :root {
+      --red: #C8102E; --red-dark: #9B0D22;
+      --white: #FFFFFF; --off-white: #FAF7F5;
+      --gray-100: #F5F0EE; --gray-200: #E8E0DC; --gray-500: #8A7A75; --gray-700: #4A3F3B; --gray-900: #1E1410;
+      --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+      --good: #006c10; --bad: #dc3c3d;
+      --st-critical: #dc3c3d; --st-serious: #f18a59; --st-warning: #fbb315; --st-good: #0aac23; --st-info: #257de0;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; background: var(--off-white); color: var(--gray-900); min-height: 100vh; }
+    a { color: inherit; }
+
+    .topbar { background: var(--red); padding: 0 30px; display: flex; align-items: center; justify-content: space-between; height: 60px; box-shadow: 0 2px 12px rgba(200,16,46,0.3); position: sticky; top: 0; z-index: 10; }
+    .brand { display: flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
+    .logo { width: 38px; height: 38px; background: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+    .brand-name { font-size: 1.3em; font-weight: 700; letter-spacing: 1px; }
+    .brand-name span { opacity: .75; font-weight: 400; font-size: .75em; margin-left: 6px; }
+    .nav { display: flex; gap: 8px; }
+    .nav a { font-size: 12px; color: #fff; text-decoration: none; background: rgba(255,255,255,0.15); padding: 5px 12px; border-radius: 20px; }
+    .nav a.active { background: rgba(255,255,255,0.32); font-weight: 600; }
+
+    .page { max-width: 1320px; margin: 0 auto; padding: 24px 20px 60px; }
+    .section-title { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gray-500); margin: 28px 0 12px; }
+
+    .filters { background: #fff; border-radius: 16px; padding: 18px 22px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+    .fg { display: flex; flex-direction: column; gap: 6px; }
+    .fg label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--gray-500); }
+    select, input[type=date], input[type=text] { padding: 9px 12px; border: 1.5px solid var(--gray-200); border-radius: 10px; background: #fff; font-size: 14px; color: var(--gray-900); outline: none; }
+    select:focus, input:focus { border-color: var(--red); }
+    .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--gray-200); background: #fff; font-size: 13px; cursor: pointer; color: var(--gray-700); }
+    .chip:hover { background: var(--gray-100); }
+    .chip.on { border-color: var(--red); color: var(--red); font-weight: 600; }
+    .btn { padding: 9px 18px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    .btn-primary { background: var(--red); color: #fff; }
+    .btn-primary:hover { background: var(--red-dark); }
+    .btn-ghost { background: var(--gray-100); color: var(--gray-700); border: 1.5px solid var(--gray-200); }
+    .btn-ghost:hover { background: var(--gray-200); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .status { margin-top: 14px; background: #fff; border-radius: 14px; padding: 14px 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; font-size: 13px; color: var(--gray-700); }
+    .status .cov { display: flex; flex-wrap: wrap; gap: 6px 16px; flex: 1; }
+    .status .cov span b { color: var(--ink); font-weight: 600; }
+    .status .sync { display: flex; gap: 8px; align-items: center; }
+    .progress { font-size: 12px; color: var(--ink-2); }
+
+    .kpis { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 14px; }
+    .tile { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+    .tile .label { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+    .tile .value { font-size: 30px; font-weight: 650; color: var(--ink); line-height: 1.1; }
+    .tile.hero .value { font-size: 48px; }
+    .tile .delta { font-size: 13px; margin-top: 8px; color: var(--ink-2); }
+    .delta .up { color: var(--good); font-weight: 600; }
+    .delta .down { color: var(--bad); font-weight: 600; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid .wide { grid-column: 1 / -1; }
+    .card { background: #fff; border-radius: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden; min-width: 0; }
+    .card-h { padding: 16px 20px 6px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .card-h h3 { font-size: 15px; font-weight: 700; color: var(--ink); }
+    .card-h .sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+    .card-h .toggle { font-size: 12px; color: var(--ink-2); background: none; border: 1px solid var(--gray-200); padding: 3px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+    .card-b { padding: 8px 20px 18px; }
+    .chart-box { position: relative; height: 280px; }
+    .chart-box.tall { height: 340px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ink-2); padding: 4px 0 10px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--gray-500); padding: 8px 10px; border-bottom: 1px solid var(--gray-200); background: var(--gray-100); white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:last-child td { border-bottom: none; }
+    .table-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+    .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--gray-100); color: var(--gray-700); white-space: nowrap; }
+
+    .ai { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+    .rec { border: 1px solid var(--gray-200); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+    .rec-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+    .rec h4 { font-size: 14px; color: var(--ink); flex: 1; min-width: 200px; }
+    .rec p { font-size: 13px; color: var(--gray-700); margin-top: 4px; line-height: 1.45; }
+    .rec p b { color: var(--ink); font-weight: 600; }
+    .prio { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--gray-200); color: var(--ink); background: #fff; }
+    .prio::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+    .summary { background: var(--gray-100); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.5; color: var(--ink); margin-bottom: 12px; }
+    .meta { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+    .alert { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+    .alert:last-child { border-bottom: none; }
+    .alert .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--c); }
+    .alert .t { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .alert .d { font-size: 12px; color: var(--ink-2); margin-top: 2px; line-height: 1.4; }
+    .alert .k { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--ink-2); }
+    .ask { display: flex; gap: 8px; margin-top: 12px; }
+    .ask input { flex: 1; }
+    .answer { margin-top: 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: var(--ink); }
+
+    .msg { padding: 16px 20px; border-radius: 12px; font-size: 14px; margin-top: 14px; }
+    .msg.err { background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; }
+    .msg.info { background: #fff; border: 1px solid var(--gray-200); color: var(--gray-700); line-height: 1.6; }
+    .empty { padding: 24px; text-align: center; color: var(--ink-2); font-size: 13px; }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.5); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+    .btn-ghost .spinner { border-color: var(--gray-200); border-top-color: var(--red); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading { opacity: .5; pointer-events: none; transition: opacity .2s; }
+
+    @media (max-width: 960px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .grid, .ai { grid-template-columns: minmax(0, 1fr); }
+      .tile.hero .value { font-size: 40px; }
+    }
+    @media (max-width: 560px) {
+      .topbar { padding: 0 14px; } .brand-name span { display: none; }
+      .kpis { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="/panel"><div class="logo">🍕</div><div class="brand-name">Domani <span>Dashboards</span></div></a>
+    <nav class="nav">
+      <a href="/panel">Panel de ventas</a>
+      <a href="/dashboard" class="active">Dashboards</a>
+      <a href="/logout">Cerrar sesion</a>
+    </nav>
+  </div>
+
+  <div class="page">
+    <div class="filters">
+      <div class="fg">
+        <label for="loc">Local</label>
+        <select id="loc"><option value="">Todos los locales</option></select>
+      </div>
+      <div class="fg">
+        <label>Periodo</label>
+        <div class="presets" id="presets">
+          <button class="chip" data-p="7">7 dias</button>
+          <button class="chip on" data-p="30">30 dias</button>
+          <button class="chip" data-p="90">90 dias</button>
+          <button class="chip" data-p="mtd">Este mes</button>
+          <button class="chip" data-p="lm">Mes anterior</button>
+        </div>
+      </div>
+      <div class="fg"><label for="start">Desde</label><input type="date" id="start"></div>
+      <div class="fg"><label for="end">Hasta</label><input type="date" id="end"></div>
+      <button class="btn btn-primary" id="apply">Actualizar</button>
+    </div>
+
+    <div class="status" id="status" hidden>
+      <div class="cov" id="coverage"></div>
+      <div class="sync">
+        <select id="syncDays" aria-label="Dias de historial">
+          <option value="30">30 dias</option>
+          <option value="90" selected>90 dias</option>
+          <option value="180">180 dias</option>
+          <option value="365">365 dias</option>
+        </select>
+        <button class="btn btn-ghost" id="syncBtn">Cargar historial desde Toteat</button>
+      </div>
+      <div class="progress" id="syncProgress"></div>
+    </div>
+
+    <div id="notice"></div>
+
+    <div id="content">
+      <div class="section-title">Resumen del periodo</div>
+      <div class="kpis" id="kpis"></div>
+
+      <div class="section-title">Recomendaciones</div>
+      <div class="ai">
+        <div class="card">
+          <div class="card-h">
+            <div><h3>Recomendaciones con IA</h3><div class="sub">Powered by DeepSeek · basadas en los datos del periodo y filtro seleccionados</div></div>
+            <button class="btn btn-primary" id="genBtn">Generar</button>
+          </div>
+          <div class="card-b" id="aiBox"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><div><h3>Alertas automaticas</h3><div class="sub">Reglas sobre los datos, sin IA</div></div></div>
+          <div class="card-b">
+            <div id="alerts"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Pregunta a tus datos</div>
+      <div class="card">
+        <div class="card-h"><div><h3>Pregunta a tus datos</h3>
+          <div class="sub" id="askSub">La IA consulta toda la base (ventas, productos, locales, corridas) con un usuario de solo lectura</div></div></div>
+        <div class="card-b">
+          <div class="ask" style="margin-top:0">
+            <input type="text" id="question" maxlength="500" placeholder="Ej.: ¿Cuanto vendio cada local en noviembre vs octubre?  ¿Que dias fallo la subida a MarketMan?">
+            <button class="btn btn-primary" id="askBtn">Preguntar</button>
+          </div>
+          <div class="presets" id="examples" style="margin-top:10px"></div>
+          <div class="answer" id="answer"></div>
+          <details id="answerDetail" hidden style="margin-top:10px;font-size:13px">
+            <summary style="cursor:pointer;color:var(--ink-2)">Ver consulta SQL y datos</summary>
+            <pre id="answerSql" style="background:var(--gray-100);padding:10px;border-radius:8px;overflow-x:auto;font-size:12px;margin:8px 0;white-space:pre-wrap"></pre>
+            <div class="table-wrap" id="answerTable"></div>
+          </details>
+          <div id="askHistory" style="margin-top:18px"></div>
+        </div>
+      </div>
+
+      <div class="section-title">Ventas</div>
+      <div class="grid">
+        <div class="card wide" data-chart="daily"></div>
+        <div class="card" data-chart="locations"></div>
+        <div class="card" data-chart="categories"></div>
+        <div class="card" data-chart="hours"></div>
+        <div class="card" data-chart="weekdays"></div>
+      </div>
+
+      <div class="section-title">Productos</div>
+      <div class="grid">
+        <div class="card wide" id="topProducts"></div>
+        <div class="card" id="growers"></div>
+        <div class="card" id="decliners"></div>
+        <div class="card" id="pairs"></div>
+        <div class="card" id="noSales"></div>
+      </div>
+
+      <div class="section-title">Corridas diarias y resumen por correo</div>
+      <div class="card">
+        <div class="card-h">
+          <div><h3>Historial de corridas</h3><div class="sub" id="runsSub">Exportacion 8:00 · resumen por correo 10:00 · cargas de historial</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-ghost" href="/dashboard/resumen" target="_blank" rel="noopener" style="text-decoration:none">Ver resumen de ayer</a>
+            <button class="btn btn-primary" id="sendSummary">Enviar resumen ahora</button>
+          </div>
+        </div>
+        <div class="card-b"><div class="table-wrap" id="runs"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/chart.umd.js"></script>
+  <script src="/dashboard.js"></script>
+</body>
+</html>
