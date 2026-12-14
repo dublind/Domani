@@ -5,6 +5,9 @@ const XLSX = require('xlsx');
 const ToteatService = require('./toteat.service');
 const emailService = require('./email.service');
 const marketmanService = require('./marketman.service');
+const ingestService = require('./ingest.service');
+const runsService = require('./runs.service');
+const dailySummary = require('./daily-summary.service');
 const logger = require('../utils/logger');
 const { getLocations } = require('../config/locations');
 
@@ -38,6 +41,14 @@ class SchedulerService {
     });
 
     logger.info('Tarea programada configurada: Exportacion diaria a las 8:00 AM (Chile)');
+
+    // Resumen diario por correo (ventas de ayer + estado de las corridas + recomendaciones IA)
+    const summaryCron = process.env.DAILY_SUMMARY_CRON || '0 10 * * *';
+    cron.schedule(summaryCron, async () => {
+      logger.info('=== TAREA PROGRAMADA: Resumen diario por correo ===');
+      await dailySummary.send();
+    }, { timezone: 'America/Santiago' });
+    logger.info(`Tarea programada configurada: Resumen diario (${summaryCron}, Chile) a ${dailySummary.recipients().join(', ') || 'SIN DESTINATARIO (falta DAILY_SUMMARY_TO)'}`);
   }
 
   /**
@@ -59,10 +70,13 @@ class SchedulerService {
     }
 
     const results = [];
+    const runId = runsService.newRunId();
     for (let i = 0; i < locations.length; i++) {
       const location = locations[i];
       logger.info(`=== Procesando: ${location.name} ===`);
+      const startedAt = new Date();
       const result = await this.exportLocationSales(location, dateStr);
+      await runsService.recordExport(runId, 'export-auto', dateStr, location, result, startedAt);
       results.push({ location: location.name, ...result });
 
       // Pausa de 90 segundos entre restaurantes para respetar el rate limit de Toteat (1 req/min)
@@ -92,6 +106,12 @@ class SchedulerService {
       let ordenesCount = 0;
       const salesResult = await toteatService.getSales(dateStr);
 
+      // Guardar para los dashboards (si hay base de datos); nunca interrumpe la exportacion
+      if (salesResult.success && Array.isArray(salesResult.data)) {
+        await ingestService.saveDay(location, dateStr, salesResult.data)
+          .catch(err => logger.error(`[${location.name}] Dashboards: no se guardaron las ventas: ${err.message}`));
+      }
+
       if (salesResult.success && salesResult.data && salesResult.data.length > 0) {
         logger.info(`[${location.name}] Usando endpoint /sales`);
         products = toteatService.parseSalesToProducts(salesResult.data);
@@ -116,6 +136,8 @@ class SchedulerService {
       try {
         const menuResult = await toteatService.getProducts();
         if (menuResult.success && menuResult.data) {
+          await ingestService.saveMenu(location, menuResult.data)
+            .catch(err => logger.error(`[${location.name}] Dashboards: no se guardo la carta: ${err.message}`));
           const allProducts = toteatService.parseProducts(menuResult.data);
           const mergedProductsMap = new Map();
           
@@ -404,10 +426,13 @@ class SchedulerService {
     }
 
     const results = [];
+    const runId = runsService.newRunId();
     for (let i = 0; i < locations.length; i++) {
       const location = locations[i];
       logger.info(`=== Procesando: ${location.name} ===`);
+      const startedAt = new Date();
       const result = await this.exportLocationSales(location, dateStr);
+      await runsService.recordExport(runId, 'export-manual', dateStr, location, result, startedAt);
       results.push({ location: location.name, ...result });
 
       // Pausa de 90 segundos entre restaurantes para respetar el rate limit de Toteat (1 req/min)

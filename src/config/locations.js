@@ -14,6 +14,7 @@ function getLocations() {
     const buyerGuid = process.env[`LOC${i}_MARKETMAN_BUYER_GUID`];
 
     locations.push({
+      index: i,
       name,
       toteat: {
         token: process.env[`LOC${i}_TOTEAT_TOKEN`],

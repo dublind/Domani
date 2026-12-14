@@ -74,6 +74,19 @@ class EmailService {
     }
   }
 
+  /** Envia un correo HTML simple (sin adjuntos). */
+  async sendHtml({ to, subject, html }) {
+    const transporter = this.createTransport();
+    if (!transporter) return { success: false, error: 'SMTP no configurado' };
+    try {
+      await transporter.sendMail({ from: process.env.EMAIL_FROM || process.env.SMTP_USER, to, subject, html });
+      return { success: true };
+    } catch (error) {
+      logger.error('Error enviando email:', error.message);
+      return { success: false, error: error.message };
+    }
+  }
+
   async testConnection() {
     const transporter = this.createTransport();
 
